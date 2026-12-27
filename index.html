@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>口袋鱼缸</title>
+    <meta
+      name="description"
+      content="一个可以喂食、会自己游来游去的浏览器小鱼缸。"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <canvas id="tank" aria-label="口袋鱼缸"></canvas>
+
+    <header class="hud">
+      <div class="brand">
+        <p class="eyebrow">Pocket Aquarium</p>
+        <h1>口袋鱼缸</h1>
+      </div>
+      <div class="stats">
+        <span id="clock">--:--</span>
+        <span id="mood">鱼儿正在闲逛</span>
+      </div>
+    </header>
+
+    <footer class="dock">
+      <button id="feedBtn" type="button">撒一把鱼食</button>
+      <button id="nightBtn" type="button">换成夜里</button>
+      <p class="hint">点水面就能投喂。鱼会游过来吃掉。</p>
+    </footer>
+
+    <script src="js/aquarium.js"></script>
+  </body>
+</html>
