@@ -2,19 +2,42 @@
   const canvas = document.getElementById("tank");
   const ctx = canvas.getContext("2d");
   const clockEl = document.getElementById("clock");
+  const countEl = document.getElementById("count");
   const moodEl = document.getElementById("mood");
   const feedBtn = document.getElementById("feedBtn");
   const nightBtn = document.getElementById("nightBtn");
+  const manageBtn = document.getElementById("manageBtn");
+  const panel = document.getElementById("panel");
+  const closePanelBtn = document.getElementById("closePanelBtn");
+  const fishListEl = document.getElementById("fishList");
+  const kindPickerEl = document.getElementById("kindPicker");
+  const foodPickerEl = document.getElementById("foodPicker");
+  const addFishBtn = document.getElementById("addFishBtn");
 
-  const fishKinds = [
-    { name: "金宝", body: "#ffb347", fin: "#ff8a3d", belly: "#ffe0a3", size: 1.15, speed: 0.72 },
-    { name: "蓝闪", body: "#4cc9f0", fin: "#3a86ff", belly: "#caf0f8", size: 0.92, speed: 0.95 },
-    { name: "小丑", body: "#ff6b35", fin: "#f7f7f7", belly: "#ffd6c2", size: 0.88, speed: 0.84, stripe: true },
-    { name: "紫裙", body: "#c77dff", fin: "#9b5de5", belly: "#f3d9ff", size: 1.05, speed: 0.64 },
-    { name: "青柠", body: "#80ed99", fin: "#38b000", belly: "#d8f3dc", size: 0.78, speed: 1.05 },
-    { name: "晚霞", body: "#ff8fab", fin: "#fb6f92", belly: "#ffe5ec", size: 0.98, speed: 0.76 },
-    { name: "墨点", body: "#90e0ef", fin: "#0077b6", belly: "#e0fbfc", size: 0.7, speed: 1.12 },
+  const STORE_KEY = "dianzi-yangyu";
+  const MAX_FISH = 16;
+
+  const KINDS = [
+    { id: "goldfish", name: "金鱼", body: "#ffb347", fin: "#ff8a3d", belly: "#ffe0a3", size: 1.15, speed: 0.72, shape: "round" },
+    { id: "clown", name: "小丑鱼", body: "#ff6b35", fin: "#f7f7f7", belly: "#ffd6c2", size: 0.88, speed: 0.84, shape: "round", stripe: true },
+    { id: "angel", name: "神仙鱼", body: "#f4e285", fin: "#f4a261", belly: "#fff6d8", size: 1.08, speed: 0.58, shape: "angel" },
+    { id: "betta", name: "斗鱼", body: "#ef476f", fin: "#9b5de5", belly: "#ffd6e0", size: 1.02, speed: 0.66, shape: "betta" },
+    { id: "tetra", name: "灯鱼", body: "#4cc9f0", fin: "#3a86ff", belly: "#caf0f8", size: 0.7, speed: 1.12, shape: "slim" },
+    { id: "koi", name: "锦鲤", body: "#f8f9fa", fin: "#e76f51", belly: "#ffe8d6", size: 1.22, speed: 0.6, shape: "koi", spots: true },
+    { id: "tang", name: "蓝吊", body: "#277da1", fin: "#f9c74f", belly: "#90e0ef", size: 0.96, speed: 0.9, shape: "round" },
+    { id: "guppy", name: "孔雀鱼", body: "#80ed99", fin: "#f72585", belly: "#d8f3dc", size: 0.76, speed: 1.02, shape: "guppy" },
   ];
+
+  const FOODS = [
+    { id: "pellet", name: "颗粒饲料", color: "#ffd678", radius: 3.2, sink: 0.55 },
+    { id: "flake", name: "薄片饲料", color: "#f4a261", radius: 4.6, sink: 0.26, flake: true },
+    { id: "worm", name: "红虫", color: "#e63946", radius: 3.8, sink: 0.38, worm: true },
+    { id: "shrimp", name: "虾干", color: "#ff8c42", radius: 4.4, sink: 0.72, shrimp: true },
+    { id: "brine", name: "丰年虾", color: "#ffb703", radius: 2.1, sink: 0.2 },
+  ];
+
+  const kindMap = Object.fromEntries(KINDS.map((kind) => [kind.id, kind]));
+  const foodMap = Object.fromEntries(FOODS.map((food) => [food.id, food]));
 
   const state = {
     width: 0,
@@ -29,10 +52,34 @@
     pebbles: [],
     ripples: [],
     lastFeed: 0,
+    nextFishId: 1,
+    selectedId: null,
+    draftKind: "goldfish",
+    foodId: "pellet",
   };
 
   function rand(min, max) {
     return min + Math.random() * (max - min);
+  }
+
+  function currentFood() {
+    return foodMap[state.foodId] || FOODS[0];
+  }
+
+  function saveTank() {
+    const payload = {
+      foodId: state.foodId,
+      fish: state.fish.map((fish) => ({ kindId: fish.kindId, nickname: fish.nickname })),
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+  }
+
+  function loadTank() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    } catch {
+      return null;
+    }
   }
 
   function resize() {
@@ -63,9 +110,20 @@
     }));
   }
 
-  function makeFish(kind, index) {
+  function nicknameFor(kindId, exceptId) {
+    const kind = kindMap[kindId];
+    const count =
+      state.fish.filter((fish) => fish.kindId === kindId && fish.id !== exceptId).length + 1;
+    return `${kind.name}${count}`;
+  }
+
+  function makeFish(kindId, nickname, index) {
+    const kind = kindMap[kindId] || KINDS[0];
     return {
       ...kind,
+      id: state.nextFishId++,
+      kindId: kind.id,
+      nickname: nickname || nicknameFor(kind.id),
       x: rand(80, Math.max(120, state.width - 80)),
       y: rand(120, Math.max(180, state.height - 160)),
       vx: rand(-1, 1) || 0.6,
@@ -78,8 +136,28 @@
     };
   }
 
-  function spawnFish() {
-    state.fish = fishKinds.map((kind, index) => makeFish(kind, index));
+  function applyKind(fish, kindId) {
+    const kind = kindMap[kindId] || KINDS[0];
+    const keepId = fish.id;
+    Object.assign(fish, kind, { id: keepId, kindId: kind.id });
+  }
+
+  function spawnDefaultFish() {
+    ["goldfish", "clown", "tetra", "guppy", "tang"].forEach((kindId, index) => {
+      state.fish.push(makeFish(kindId, null, index));
+    });
+  }
+
+  function restoreOrSpawn() {
+    const saved = loadTank();
+    if (saved && Array.isArray(saved.fish) && saved.fish.length) {
+      state.foodId = foodMap[saved.foodId] ? saved.foodId : "pellet";
+      saved.fish.slice(0, MAX_FISH).forEach((item, index) => {
+        state.fish.push(makeFish(item.kindId, item.nickname, index));
+      });
+    } else {
+      spawnDefaultFish();
+    }
   }
 
   function spawnBubble() {
@@ -94,18 +172,21 @@
   }
 
   function dropFood(x, y, count = 5) {
+    const food = currentFood();
     for (let i = 0; i < count; i += 1) {
       state.food.push({
         x: x + rand(-18, 18),
         y: y + rand(-8, 8),
-        vy: rand(0.35, 0.8),
+        vy: rand(food.sink * 0.7, food.sink * 1.2),
         life: 1,
         eaten: false,
+        spin: rand(0, Math.PI * 2),
+        ...food,
       });
     }
     state.ripples.push({ x, y, r: 6, life: 1 });
     state.lastFeed = performance.now();
-    moodEl.textContent = "开饭了，鱼都游过来了";
+    moodEl.textContent = `投下了${food.name}，鱼都游过来了`;
   }
 
   function nearestFood(fish) {
@@ -120,6 +201,15 @@
       }
     }
     return best;
+  }
+
+  function hitFish(x, y) {
+    for (let i = state.fish.length - 1; i >= 0; i -= 1) {
+      const fish = state.fish[i];
+      const reach = 28 * fish.size;
+      if (Math.hypot(x - fish.x, y - fish.y) <= reach) return fish;
+    }
+    return null;
   }
 
   function updateFish(fish, dt) {
@@ -139,10 +229,8 @@
       ty = fish.y + Math.sin(fish.wander * 1.3 + fish.bob) * 36;
     }
 
-    const ax = (tx - fish.x) * 0.0018;
-    const ay = (ty - fish.y) * 0.0016;
-    fish.vx += ax;
-    fish.vy += ay;
+    fish.vx += (tx - fish.x) * 0.0018;
+    fish.vy += (ty - fish.y) * 0.0016;
     fish.vx *= 0.96;
     fish.vy *= 0.96;
 
@@ -263,22 +351,36 @@
 
   function drawFish(fish) {
     const s = 24 * fish.size;
+    const tail = Math.sin(fish.phase) * 0.45;
     ctx.save();
     ctx.translate(fish.x, fish.y);
     ctx.scale(fish.dir, 1);
     ctx.rotate(Math.max(-0.35, Math.min(0.35, fish.vy * 0.25)));
 
-    const tail = Math.sin(fish.phase) * 0.45;
     ctx.fillStyle = fish.fin;
     ctx.beginPath();
-    ctx.moveTo(-s * 0.9, 0);
-    ctx.quadraticCurveTo(-s * 1.7, -s * (0.7 + tail), -s * 1.55, 0);
-    ctx.quadraticCurveTo(-s * 1.7, s * (0.7 - tail), -s * 0.9, 0);
+    if (fish.shape === "betta" || fish.shape === "guppy") {
+      ctx.moveTo(-s * 0.7, 0);
+      ctx.quadraticCurveTo(-s * 2.1, -s * (1.15 + tail), -s * 1.7, 0);
+      ctx.quadraticCurveTo(-s * 2.1, s * (1.15 - tail), -s * 0.7, 0);
+    } else {
+      ctx.moveTo(-s * 0.9, 0);
+      ctx.quadraticCurveTo(-s * 1.7, -s * (0.7 + tail), -s * 1.55, 0);
+      ctx.quadraticCurveTo(-s * 1.7, s * (0.7 - tail), -s * 0.9, 0);
+    }
     ctx.fill();
 
     ctx.fillStyle = fish.body;
     ctx.beginPath();
-    ctx.ellipse(0, 0, s * 1.15, s * 0.62, 0, 0, Math.PI * 2);
+    if (fish.shape === "angel") {
+      ctx.moveTo(s * 1.05, 0);
+      ctx.quadraticCurveTo(0, -s * 1.15, -s * 0.95, 0);
+      ctx.quadraticCurveTo(0, s * 1.15, s * 1.05, 0);
+    } else if (fish.shape === "slim") {
+      ctx.ellipse(0, 0, s * 1.25, s * 0.42, 0, 0, Math.PI * 2);
+    } else {
+      ctx.ellipse(0, 0, s * 1.15, s * 0.62, 0, 0, Math.PI * 2);
+    }
     ctx.fill();
 
     ctx.fillStyle = fish.belly;
@@ -292,10 +394,23 @@
       ctx.fillRect(s * 0.28, -s * 0.5, s * 0.14, s * 1.0);
     }
 
+    if (fish.spots) {
+      ctx.fillStyle = "#e76f51";
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.2, -s * 0.12, s * 0.28, s * 0.18, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(s * 0.25, s * 0.08, s * 0.22, s * 0.14, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.fillStyle = fish.fin;
     ctx.beginPath();
-    ctx.moveTo(-s * 0.1, -s * 0.1);
-    ctx.quadraticCurveTo(s * 0.1, -s * 0.95, s * 0.45, -s * 0.12);
+    if (fish.shape === "angel" || fish.shape === "betta") {
+      ctx.moveTo(-s * 0.1, -s * 0.2);
+      ctx.quadraticCurveTo(s * 0.05, -s * 1.35, s * 0.5, -s * 0.1);
+    } else {
+      ctx.moveTo(-s * 0.1, -s * 0.1);
+      ctx.quadraticCurveTo(s * 0.1, -s * 0.95, s * 0.45, -s * 0.12);
+    }
     ctx.fill();
 
     ctx.fillStyle = "#fff";
@@ -306,17 +421,44 @@
     ctx.beginPath();
     ctx.arc(s * 0.6, -s * 0.12, s * 0.08, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.restore();
+
+    if (fish.id === state.selectedId) {
+      ctx.strokeStyle = "rgba(255, 210, 122, 0.95)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fish.x, fish.y, 30 * fish.size, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   function drawFood() {
     for (const pellet of state.food) {
       if (pellet.life <= 0) continue;
-      ctx.fillStyle = `rgba(255, 214, 120, ${pellet.life})`;
-      ctx.beginPath();
-      ctx.arc(pellet.x, pellet.y, 3.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.save();
+      ctx.translate(pellet.x, pellet.y);
+      ctx.globalAlpha = pellet.life;
+      ctx.fillStyle = pellet.color;
+      if (pellet.flake) {
+        ctx.rotate(pellet.spin + state.time * 0.002);
+        ctx.fillRect(-pellet.radius, -pellet.radius * 0.35, pellet.radius * 2, pellet.radius * 0.7);
+      } else if (pellet.worm) {
+        ctx.strokeStyle = pellet.color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.quadraticCurveTo(0, 4, 5, 0);
+        ctx.stroke();
+      } else if (pellet.shrimp) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pellet.radius, pellet.radius * 0.55, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, pellet.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -342,6 +484,13 @@
     }
   }
 
+  function idleMood() {
+    if (!state.fish.length) return "缸里还没有鱼，先放一条吧";
+    const hungry = state.fish.some((fish) => fish.hunger > 0.7);
+    if (hungry) return state.night ? "夜里了，鱼也饿了" : "有鱼在找吃的";
+    return state.night ? "夜里的鱼缸很安静" : "鱼儿正在闲逛";
+  }
+
   function updateWorld(dt) {
     state.time += dt;
     if (Math.random() < 0.04) spawnBubble();
@@ -352,6 +501,7 @@
       if (pellet.eaten) continue;
       pellet.y += pellet.vy * dt * 0.06;
       pellet.x += Math.sin(state.time * 0.004 + pellet.y * 0.05) * 0.15;
+      pellet.spin += dt * 0.004;
       if (pellet.y > state.height - 58) pellet.life -= dt * 0.0008;
     }
     state.food = state.food.filter((pellet) => pellet.life > 0 && !pellet.eaten);
@@ -370,14 +520,7 @@
     state.ripples = state.ripples.filter((ripple) => ripple.life > 0);
 
     if (performance.now() - state.lastFeed > 3500 && state.food.length === 0) {
-      const hungry = state.fish.some((fish) => fish.hunger > 0.7);
-      moodEl.textContent = hungry
-        ? state.night
-          ? "夜里了，鱼也饿了"
-          : "有鱼在找吃的"
-        : state.night
-          ? "夜里的鱼缸很安静"
-          : "鱼儿正在闲逛";
+      moodEl.textContent = idleMood();
     }
   }
 
@@ -407,6 +550,127 @@
     if (manual) nightBtn.dataset.manual = "1";
   }
 
+  function refreshHud() {
+    countEl.textContent = `现在有 ${state.fish.length} 条鱼`;
+    feedBtn.textContent = `喂${currentFood().name}`;
+  }
+
+  function renderPickers() {
+    kindPickerEl.innerHTML = "";
+    for (const kind of KINDS) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `chip${state.draftKind === kind.id ? " active" : ""}`;
+      chip.textContent = kind.name;
+      chip.addEventListener("click", () => {
+        state.draftKind = kind.id;
+        renderPickers();
+      });
+      kindPickerEl.appendChild(chip);
+    }
+
+    foodPickerEl.innerHTML = "";
+    for (const food of FOODS) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `chip${state.foodId === food.id ? " active" : ""}`;
+      chip.textContent = food.name;
+      chip.addEventListener("click", () => {
+        state.foodId = food.id;
+        saveTank();
+        refreshHud();
+        renderPickers();
+        moodEl.textContent = `鱼食换成了${food.name}`;
+      });
+      foodPickerEl.appendChild(chip);
+    }
+  }
+
+  function renderFishList() {
+    fishListEl.innerHTML = "";
+    if (!state.fish.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "缸里还没有鱼。";
+      fishListEl.appendChild(empty);
+      return;
+    }
+
+    for (const fish of state.fish) {
+      const item = document.createElement("li");
+      item.className = `fish-row${fish.id === state.selectedId ? " selected" : ""}`;
+
+      const meta = document.createElement("div");
+      meta.className = "fish-meta";
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.style.background = fish.body;
+      const name = document.createElement("span");
+      name.textContent = fish.nickname;
+      meta.append(swatch, name);
+
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `${fish.nickname}的品种`);
+      for (const kind of KINDS) {
+        const option = document.createElement("option");
+        option.value = kind.id;
+        option.textContent = kind.name;
+        option.selected = kind.id === fish.kindId;
+        select.appendChild(option);
+      }
+      select.addEventListener("change", () => {
+        applyKind(fish, select.value);
+        fish.nickname = nicknameFor(fish.kindId, fish.id);
+        state.selectedId = fish.id;
+        saveTank();
+        renderFishList();
+        moodEl.textContent = `${fish.nickname}换好品种了`;
+      });
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "remove";
+      removeBtn.textContent = "捞走";
+      removeBtn.addEventListener("click", () => {
+        state.fish = state.fish.filter((itemFish) => itemFish.id !== fish.id);
+        if (state.selectedId === fish.id) state.selectedId = null;
+        saveTank();
+        refreshHud();
+        renderFishList();
+        moodEl.textContent = `${fish.nickname}被捞走了`;
+      });
+
+      item.append(meta, select, removeBtn);
+      item.addEventListener("click", (event) => {
+        if (event.target === select || event.target === removeBtn) return;
+        state.selectedId = fish.id;
+        renderFishList();
+      });
+      fishListEl.appendChild(item);
+    }
+  }
+
+  function addFish() {
+    if (state.fish.length >= MAX_FISH) {
+      moodEl.textContent = "鱼缸已经满了，先捞走一条吧";
+      return;
+    }
+    const fish = makeFish(state.draftKind, null, state.fish.length);
+    state.fish.push(fish);
+    state.selectedId = fish.id;
+    saveTank();
+    refreshHud();
+    renderFishList();
+    moodEl.textContent = `${fish.nickname}游进鱼缸了`;
+    panel.hidden = false;
+  }
+
+  function openPanel() {
+    panel.hidden = false;
+    renderFishList();
+    renderPickers();
+  }
+
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(40, now - last);
@@ -417,6 +681,13 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
+    const fish = hitFish(event.clientX, event.clientY);
+    if (fish) {
+      state.selectedId = fish.id;
+      openPanel();
+      moodEl.textContent = `选中了${fish.nickname}`;
+      return;
+    }
     dropFood(event.clientX, event.clientY, 6);
   });
 
@@ -428,10 +699,19 @@
     setNight(!state.night, true);
   });
 
+  manageBtn.addEventListener("click", openPanel);
+  closePanelBtn.addEventListener("click", () => {
+    panel.hidden = true;
+  });
+  addFishBtn.addEventListener("click", addFish);
+
   window.addEventListener("resize", resize);
 
   resize();
-  spawnFish();
+  restoreOrSpawn();
+  refreshHud();
+  renderPickers();
+  renderFishList();
   for (let i = 0; i < 16; i += 1) spawnBubble();
   tickClock();
   setInterval(tickClock, 1000);

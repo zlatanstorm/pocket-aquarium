@@ -3,32 +3,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>口袋鱼缸</title>
+    <title>电子养鱼</title>
     <meta
       name="description"
-      content="一个可以喂食、会自己游来游去的浏览器小鱼缸。"
+      content="在浏览器里养鱼：可以加鱼、换品种、捞走鱼，也能换鱼食。"
     />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
-    <canvas id="tank" aria-label="口袋鱼缸"></canvas>
+    <canvas id="tank" aria-label="电子养鱼"></canvas>
 
     <header class="hud">
       <div class="brand">
-        <p class="eyebrow">Pocket Aquarium</p>
-        <h1>口袋鱼缸</h1>
+        <p class="eyebrow">Digital Fishkeeping</p>
+        <h1>电子养鱼</h1>
       </div>
       <div class="stats">
         <span id="clock">--:--</span>
+        <span id="count">现在有 0 条鱼</span>
         <span id="mood">鱼儿正在闲逛</span>
       </div>
     </header>
 
+    <aside id="panel" class="panel" hidden>
+      <div class="panel-head">
+        <h2>鱼缸管理</h2>
+        <button id="closePanelBtn" type="button" class="ghost">收起</button>
+      </div>
+
+      <section>
+        <h3>现在的鱼</h3>
+        <ul id="fishList" class="fish-list"></ul>
+      </section>
+
+      <section>
+        <h3>放一条新鱼</h3>
+        <div id="kindPicker" class="chip-row"></div>
+        <button id="addFishBtn" type="button">放进鱼缸</button>
+      </section>
+
+      <section>
+        <h3>换鱼食</h3>
+        <div id="foodPicker" class="chip-row"></div>
+      </section>
+    </aside>
+
     <footer class="dock">
-      <button id="feedBtn" type="button">撒一把鱼食</button>
-      <button id="nightBtn" type="button">换成夜里</button>
-      <p class="hint">点水面就能投喂。鱼会游过来吃掉。</p>
+      <button id="feedBtn" type="button">喂颗粒饲料</button>
+      <button id="manageBtn" type="button" class="ghost">管理鱼缸</button>
+      <button id="nightBtn" type="button" class="ghost">换成夜里</button>
+      <p class="hint">点鱼可以选中。点水面会投下当前鱼食。</p>
     </footer>
 
     <script src="js/aquarium.js"></script>
